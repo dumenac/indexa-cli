@@ -23,7 +23,29 @@ $ indexa summary
 
 ## Install
 
-With [uv](https://docs.astral.sh/uv/) (recommended):
+### Prebuilt binary (no Python required)
+
+Download the latest archive for your OS and architecture from [GitHub Releases](https://github.com/dumenac/indexa-cli/releases/latest):
+
+- Linux: `indexa-linux-x86_64.tar.gz`, `indexa-linux-arm64.tar.gz`
+- macOS: `indexa-macos-arm64.tar.gz`, `indexa-macos-x86_64.tar.gz`
+- Windows: `indexa-windows-x86_64.zip`
+
+Example for macOS (Apple Silicon) or Linux (x86_64):
+
+```bash
+# macOS arm64
+curl -sSL https://github.com/dumenac/indexa-cli/releases/latest/download/indexa-macos-arm64.tar.gz \
+  | tar -xz -C /usr/local/bin
+
+# Linux x86_64
+curl -sSL https://github.com/dumenac/indexa-cli/releases/latest/download/indexa-linux-x86_64.tar.gz \
+  | tar -xz -C ~/.local/bin
+```
+
+### With Python (uv / pipx / pip)
+
+With [uv](https://docs.astral.sh/uv/):
 
 ```bash
 uv tool install git+https://github.com/dumenac/indexa-cli.git
@@ -43,7 +65,7 @@ pipx install git+https://github.com/dumenac/indexa-cli.git
 pip install git+https://github.com/dumenac/indexa-cli.git
 ```
 
-Requires Python 3.11+.
+Requires Python 3.11+ if installing from source.
 
 ## Authentication
 
