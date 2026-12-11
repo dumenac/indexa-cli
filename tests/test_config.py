@@ -11,8 +11,10 @@ from indexa_cli.config import (
     DEFAULT_BASE_URL,
     TOKEN_ENV_VAR,
     Config,
+    ConfigError,
     load_config,
     mask_token,
+    normalize_base_url,
     resolve_account,
     resolve_base_url,
     resolve_token,
@@ -74,3 +76,55 @@ def test_account_and_base_url_precedence(tmp_path: Path, monkeypatch: pytest.Mon
 def test_mask_token() -> None:
     assert mask_token("short") == "*****"
     assert mask_token("eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9") == "eyJ0eX...NiJ9"
+
+
+def test_save_config_writes_atomically_with_private_permissions(tmp_path: Path) -> None:
+    cfg_file = tmp_path / "config.toml"
+    cfg_file.write_text('token = "old"\n', encoding="utf-8")
+    cfg_file.chmod(0o644)
+
+    save_config(Config(token="tok_new_123456"), path=cfg_file)
+
+    assert stat.S_IMODE(cfg_file.stat().st_mode) == 0o600
+    assert load_config(cfg_file).token == "tok_new_123456"
+    assert [p.name for p in tmp_path.iterdir()] == ["config.toml"]
+
+
+def test_load_config_reports_invalid_toml(tmp_path: Path) -> None:
+    cfg_file = tmp_path / "config.toml"
+    cfg_file.write_text("token = abc\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="not valid TOML"):
+        load_config(cfg_file)
+
+
+def test_load_config_rejects_non_string_values(tmp_path: Path) -> None:
+    cfg_file = tmp_path / "config.toml"
+    cfg_file.write_text("base_url = 5\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="'base_url'.*quoted string"):
+        load_config(cfg_file)
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://api.indexacapital.com/", "https://api.indexacapital.com"),
+        ("http://localhost:8080", "http://localhost:8080"),
+        ("http://127.0.0.1:5000/v1/", "http://127.0.0.1:5000/v1"),
+    ],
+)
+def test_normalize_base_url_accepts_https_and_local_http(url: str, expected: str) -> None:
+    assert normalize_base_url(url) == expected
+
+
+@pytest.mark.parametrize(
+    ("url", "message"),
+    [
+        ("http://api.indexacapital.com", "plain HTTP"),
+        ("http://host:abc", "Invalid base URL"),
+        ("api.indexacapital.com", "Invalid base URL"),
+        ("ftp://api.indexacapital.com", "Invalid base URL"),
+    ],
+)
+def test_normalize_base_url_rejects_unsafe_or_malformed(url: str, message: str) -> None:
+    with pytest.raises(ConfigError, match=message):
+        normalize_base_url(url)

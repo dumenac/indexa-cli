@@ -191,3 +191,22 @@ def test_api_error_surfaces_status_and_message() -> None:
         client.get_me()
     assert exc_info.value.status_code == 403
     assert exc_info.value.message == "Invalid credentials."
+
+
+def test_redirect_is_reported_instead_of_followed() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(301, headers={"location": "https://api.indexacapital.com/users/me"})
+
+    with IndexaClient(token="tok", transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(IndexaAPIError, match="Unexpected redirect") as excinfo:
+            client.get_me()
+    assert excinfo.value.status_code == 301
+
+
+def test_non_json_success_body_is_an_error() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="<html>login</html>", headers={"content-type": "text/html"})
+
+    with IndexaClient(token="tok", transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(IndexaAPIError, match="Expected a JSON response.*text/html"):
+            client.get_me()

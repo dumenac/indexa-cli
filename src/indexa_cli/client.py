@@ -76,12 +76,24 @@ class IndexaClient:
                     message = response.text.strip()
             raise IndexaAPIError(response.status_code, message, payload)
 
+        if response.is_redirect:
+            # Redirects aren't followed, so the token never leaves the configured host.
+            location = response.headers.get("location", "another URL")
+            raise IndexaAPIError(
+                response.status_code,
+                f"Unexpected redirect to {location}. Check the base URL.",
+            )
+
         if not response.content:
             return None
         try:
             return response.json()
-        except ValueError:
-            return response.text
+        except ValueError as exc:
+            content_type = response.headers.get("content-type", "unknown content type")
+            raise IndexaAPIError(
+                response.status_code,
+                f"Expected a JSON response but got {content_type}. Check the base URL.",
+            ) from exc
 
     # Authentication
 
