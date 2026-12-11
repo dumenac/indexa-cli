@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">indexa-cli: a terminal prompt over a rising chart</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#34d399"/>
+      <stop offset="1" stop-color="#0f766e"/>
+    </linearGradient>
+    <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#tile)"/>
+  <rect x="1.5" y="1.5" width="125" height="125" rx="28.5" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="3"/>
+  <!-- prompt: > _ -->
+  <polyline points="26,30 38,40 26,50" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="44" y="47" width="20" height="6.5" rx="3.25" fill="#ffffff"/>
+  <!-- rising chart with soft area fill -->
+  <path d="M22 100 L46 80 L62 88 L86 62 L106 50 L106 106 L22 106 Z" fill="url(#area)"/>
+  <polyline points="22,100 46,80 62,88 86,62 106,50" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="106" cy="50" r="8" fill="#ffffff"/>
+  <circle cx="106" cy="50" r="3.5" fill="#0f766e"/>
+</svg>
