@@ -128,8 +128,14 @@ def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return tmp_path
 
 
-def _install_mock_api(monkeypatch: pytest.MonkeyPatch, routes: dict[tuple[str, str], Any]) -> None:
+def _install_mock_api(
+    monkeypatch: pytest.MonkeyPatch, routes: dict[tuple[str, str], Any]
+) -> list[httpx.Request]:
+    """Serve canned JSON per (method, path) and return the list of requests made."""
+    recorded: list[httpx.Request] = []
+
     def handler(request: httpx.Request) -> httpx.Response:
+        recorded.append(request)
         key = (request.method, request.url.path)
         if key not in routes:
             return httpx.Response(404, json={"code": 404, "message": f"Unmocked route: {key}"})
@@ -152,6 +158,7 @@ def _install_mock_api(monkeypatch: pytest.MonkeyPatch, routes: dict[tuple[str, s
         orig_init(self, token=token, base_url=base_url, timeout=timeout, transport=transport)
 
     monkeypatch.setattr(IndexaClient, "__init__", patched_init)
+    return recorded
 
 
 def test_version_flag(isolated_env: Path) -> None:
@@ -382,3 +389,135 @@ def test_unsafe_or_malformed_base_url_is_rejected(isolated_env: Path) -> None:
     res = runner.invoke(app, ["config", "set-base-url", "http://api.indexacapital.com"])
     assert res.exit_code == 1
     assert "plain HTTP" in res.output
+
+
+def test_bad_token_during_account_discovery_is_a_clean_api_error(
+    isolated_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("INDEXA_API_TOKEN", "bad-token")
+    _install_mock_api(monkeypatch, {("GET", "/users/me"): (401, {"message": "Invalid token"})})
+
+    res = runner.invoke(app, ["portfolio"])
+    assert res.exit_code == 1
+    assert "Indexa API error (401)" in res.output
+    assert "Invalid token" in res.output
+    assert isinstance(res.exception, SystemExit)
+
+
+def test_api_error_text_with_brackets_is_printed_literally(
+    isolated_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("INDEXA_API_TOKEN", "env-token")
+    _install_mock_api(
+        monkeypatch, {("GET", "/users/me"): (400, {"message": "bad value [/iban] here"})}
+    )
+
+    res = runner.invoke(app, ["me"])
+    assert res.exit_code == 1
+    assert "bad value [/iban] here" in res.output
+    assert isinstance(res.exception, SystemExit)
+
+
+def test_api_values_are_not_parsed_as_markup_or_shown_as_none(
+    isolated_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("INDEXA_API_TOKEN", "env-token")
+    portfolio = json.loads(json.dumps(SAMPLE_PORTFOLIO))
+    portfolio["instrument_accounts"][0]["positions"][0]["instrument"]["name"] = "Fund [acc] EUR"
+    portfolio["instrument_accounts"][0]["positions"][1]["instrument"]["asset_class"] = None
+    me = {**SAMPLE_ME, "document_type": None, "phone": None}
+    _install_mock_api(
+        monkeypatch,
+        {("GET", "/users/me"): me, ("GET", "/accounts/NK1NUTP1/portfolio"): portfolio},
+    )
+
+    pf = runner.invoke(app, ["portfolio"])
+    assert pf.exit_code == 0
+    assert "Fund [acc] EUR" in pf.stdout
+    assert "None" not in pf.stdout
+
+    res = runner.invoke(app, ["me"])
+    assert res.exit_code == 0, res.output
+    assert "12345678Z" in res.stdout
+    assert "None" not in res.stdout
+
+
+def test_zero_xirr_is_shown_as_zero(isolated_env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("INDEXA_API_TOKEN", "env-token")
+    monkeypatch.setenv("INDEXA_ACCOUNT", "NK1NUTP1")
+    perf = json.loads(json.dumps(SAMPLE_PERFORMANCE))
+    perf["return"]["XIRR"] = 0.0
+    perf["return"]["money_return_annual"] = 0.031
+    _install_mock_api(monkeypatch, {("GET", "/accounts/NK1NUTP1/performance"): perf})
+
+    res = runner.invoke(app, ["performance"])
+    assert res.exit_code == 0
+    xirr_line = next(line for line in res.stdout.splitlines() if "XIRR" in line)
+    assert "0.00%" in xirr_line
+    assert "3.10%" not in res.stdout
+
+
+def test_cash_request_type_is_case_insensitive_and_amount_checked(
+    isolated_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("INDEXA_API_TOKEN", "env-token")
+    monkeypatch.setenv("INDEXA_ACCOUNT", "A1")
+    calls = _install_mock_api(monkeypatch, {("POST", "/accounts/A1/cash-requests"): {"id": 1}})
+    iban = ["--iban", "ES9121000418450200051332"]
+
+    res = runner.invoke(app, ["account", "request-cash", "--type", "Partial", *iban])
+    assert res.exit_code == 2
+    assert "--amount is required" in res.output
+
+    res = runner.invoke(app, ["account", "request-cash", "--type", "total", "--amount", "5", *iban])
+    assert res.exit_code == 2
+
+    res = runner.invoke(app, ["account", "request-cash", "--type", "everything", *iban])
+    assert res.exit_code == 2
+
+    res = runner.invoke(
+        app, ["account", "request-cash", "--type", "PARTIAL", "--amount", "100", *iban]
+    )
+    assert res.exit_code == 0, res.output
+    assert [c.method for c in calls] == ["POST"]
+    assert b'name="type"\r\n\r\npartial\r\n' in calls[0].content
+
+
+def test_contribution_periodicity_must_be_a_known_value(
+    isolated_env: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("INDEXA_API_TOKEN", "env-token")
+    monkeypatch.setenv("INDEXA_ACCOUNT", "A1")
+    calls = _install_mock_api(monkeypatch, {("POST", "/accounts/A1/contributions"): {"id": 1}})
+    base = ["account", "add-contribution", "--amount", "100", "--iban", "ES91", "--start-date"]
+
+    res = runner.invoke(app, [*base, "2026/12/01", "--periodicity", "weekly"])
+    assert res.exit_code == 2
+    assert calls == []
+
+    res = runner.invoke(app, [*base, "2026/12/01", "--periodicity", "Monthly"])
+    assert res.exit_code == 0, res.output
+    assert json.loads(calls[0].content)["periodicity"] == "monthly"
+
+
+def test_limit_must_be_positive(isolated_env: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("INDEXA_API_TOKEN", "env-token")
+    monkeypatch.setenv("INDEXA_ACCOUNT", "A1")
+    txns = [{"date": f"2026-11-0{i}", "amount": i} for i in range(1, 6)]
+    _install_mock_api(monkeypatch, {("GET", "/accounts/A1/cash-transactions"): txns})
+
+    for bad in ("0", "-2"):
+        res = runner.invoke(app, ["account", "cash-transactions", "--limit", bad])
+        assert res.exit_code == 2, bad
+
+    res = runner.invoke(app, ["account", "cash-transactions", "--limit", "2", "--json"])
+    assert res.exit_code == 0
+    assert len(json.loads(res.stdout)) == 2
+
+
+def test_unreadable_data_file_gives_clear_error(isolated_env: Path) -> None:
+    missing = isolated_env / "nope.json"
+    res = runner.invoke(app, ["--token", "tok", "profiles", "create", "--data-file", str(missing)])
+    assert res.exit_code == 2
+    assert "Cannot read" in res.output
+    assert isinstance(res.exception, SystemExit)
