@@ -1,8 +1,10 @@
-<p align="center">
-  <img src="docs/images/logo.svg" width="104" height="104" alt="indexa-cli logo: a terminal prompt over a rising chart">
-</p>
-
-<h1 align="center">indexa-cli</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/logo-light.svg">
+    <img alt="indexa-cli" src="docs/images/logo-light.svg" width="560">
+  </picture>
+</h1>
 
 <p align="center">
   <strong>Your Indexa Capital portfolio, in your terminal.</strong>
