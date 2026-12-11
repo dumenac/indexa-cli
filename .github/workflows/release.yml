@@ -119,7 +119,10 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # This job has no checkout, so tell gh which repository to publish to.
         run: |
           gh release create "${GITHUB_REF_NAME}" release-assets/* \
+            --repo "${GITHUB_REPOSITORY}" \
+            --verify-tag \
             --title "indexa-cli ${GITHUB_REF_NAME}" \
             --generate-notes
