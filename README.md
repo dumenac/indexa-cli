@@ -85,6 +85,10 @@ indexa auth login
 
 `indexa` verifies the token against `GET /users/me`, writes it to `~/.config/indexa/config.toml` with `0600` permissions, and saves your account number as the default if you only have one account.
 
+If you switch to a different Indexa user, `auth login` clears a saved default account that the new user can't see. `auth refresh` only overwrites the saved token when the active token came from the config file; pass `--save` to store it anyway.
+
+The base URL must use `https://`. Plain `http://` is accepted only for `localhost` and `127.0.0.1`, so the token is never sent in cleartext.
+
 If you prefer not to store a token on disk, pass it through the environment or a flag. Precedence runs from most specific to least:
 
 1. `--token` / `-t` flag

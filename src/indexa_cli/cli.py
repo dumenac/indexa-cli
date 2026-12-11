@@ -8,15 +8,19 @@ from typing import Annotated, Any
 
 import httpx
 import typer
+from rich.markup import escape
+from typer.core import TyperGroup
 
 from indexa_cli import __version__
 from indexa_cli.client import IndexaAPIError, IndexaClient
 from indexa_cli.config import (
     DEFAULT_BASE_URL,
     TOKEN_ENV_VAR,
+    ConfigError,
     config_path,
     load_config,
     mask_token,
+    normalize_base_url,
     resolve_account,
     resolve_base_url,
     resolve_token,
@@ -50,11 +54,26 @@ class CLIState:
     as_json: bool = False
 
 
+class IndexaGroup(TyperGroup):
+    """Root command group that reports config problems without a traceback."""
+
+    def invoke(self, ctx: typer.Context) -> Any:
+        try:
+            return super().invoke(ctx)
+        except ConfigError as exc:
+            err_console.print(f"[red]Config error:[/red] {escape(str(exc))}")
+            raise typer.Exit(code=1) from exc
+
+
 app = typer.Typer(
     name="indexa",
+    cls=IndexaGroup,
     help="Command-line interface for the Indexa Capital REST API v1.",
     no_args_is_help=True,
     rich_markup_mode="rich",
+    # Never print local variables in tracebacks: they can hold passwords and tokens.
+    # Older typer releases default this to True.
+    pretty_exceptions_show_locals=False,
 )
 
 auth_app = typer.Typer(help="Manage authentication tokens.", no_args_is_help=True)
@@ -131,6 +150,21 @@ def _make_client(ctx: typer.Context, *, token_override: str | None = None) -> In
         )
         raise typer.Exit(code=1)
     return IndexaClient(token=token, base_url=resolve_base_url(st.base_url))
+
+
+def _account_numbers(me: Any, *, include_relations: bool = False) -> list[str]:
+    """Account numbers on a /users/me payload: owned ones, plus related ones if asked."""
+    if not isinstance(me, dict):
+        return []
+    keys = ("accounts", "accounts_relations") if include_relations else ("accounts",)
+    numbers: list[str] = []
+    for key in keys:
+        for entry in me.get(key) or []:
+            if isinstance(entry, dict) and entry.get("account_number"):
+                num = str(entry["account_number"])
+                if num not in numbers:
+                    numbers.append(num)
+    return numbers
 
 
 def _resolve_account_or_discover(client: IndexaClient, account_number: str | None) -> str:
@@ -333,7 +367,12 @@ def auth_login(
             token=platform_token, base_url=resolve_base_url(_state(ctx).base_url)
         ) as client:
             res = _handle_api_call(client.authenticate, username, document, password)
-        token = res["token"]
+        token = res.get("token") if isinstance(res, dict) else None
+        if not isinstance(token, str) or not token:
+            err_console.print(
+                "[red]Authentication failed:[/red] the API response did not include a token."
+            )
+            raise typer.Exit(code=1)
     elif not token:
         token = typer.prompt("Indexa API token", hide_input=True).strip()
 
@@ -345,38 +384,68 @@ def auth_login(
     if verify:
         with IndexaClient(token=token, base_url=resolve_base_url(_state(ctx).base_url)) as client:
             me = _handle_api_call(client.get_me)
-        accounts = me.get("accounts") or []
-        if not cfg.default_account and len(accounts) == 1:
-            cfg.default_account = str(accounts[0]["account_number"])
+        visible = _account_numbers(me, include_relations=True)
+        if cfg.default_account and cfg.default_account not in visible:
+            # A default left over from a previous user would point at someone else's account.
+            console.print(
+                f"[yellow]Cleared default account {escape(cfg.default_account)}: "
+                "this user can't see it.[/yellow]"
+            )
+            cfg.default_account = None
+        owned = _account_numbers(me)
+        if not cfg.default_account and len(owned) == 1:
+            cfg.default_account = owned[0]
 
     cfg.token = token
     saved = save_config(cfg)
-    console.print(f"Saved token to [bold]{saved}[/bold] ({mask_token(token)}).")
+    console.print(f"Saved token to [bold]{escape(str(saved))}[/bold] ({mask_token(token)}).")
     if cfg.default_account:
-        console.print(f"Default account: [bold cyan]{cfg.default_account}[/bold cyan]")
+        console.print(f"Default account: [bold cyan]{escape(cfg.default_account)}[/bold cyan]")
 
 
 @auth_app.command("refresh")
 def auth_refresh(
     ctx: typer.Context,
     save: Annotated[
-        bool, typer.Option("--save/--no-save", help="Persist refreshed token to config file.")
-    ] = True,
+        bool | None,
+        typer.Option(
+            "--save/--no-save",
+            help=(
+                "Persist the refreshed token to the config file. By default it's saved only "
+                "when the active token came from the config file."
+            ),
+            show_default=False,
+        ),
+    ] = None,
     as_json: Annotated[bool, typer.Option("--json", "-j", help="Output raw JSON.")] = False,
 ) -> None:
     """Refresh the current session token via GET /auth/refresh-token."""
-    use_json = as_json or _state(ctx).as_json
+    st = _state(ctx)
+    use_json = as_json or st.as_json
+    _, source = resolve_token(st.token)
     with _make_client(ctx) as client:
         res = _handle_api_call(client.refresh_token)
-    new_token = res.get("token")
-    if save and new_token:
+    new_token = res.get("token") if isinstance(res, dict) else None
+    if not isinstance(new_token, str) or not new_token:
+        err_console.print(
+            "[red]Token refresh failed:[/red] the API response did not include a token."
+        )
+        raise typer.Exit(code=1)
+
+    from_file = source.startswith("file:")
+    if save or (save is None and from_file):
         cfg = load_config()
         cfg.token = new_token
         save_config(cfg)
+    elif save is None:
+        err_console.print(
+            f"[yellow]Not saved:[/yellow] the active token came from {escape(source)}. "
+            "Pass --save to store the refreshed token in the config file."
+        )
     if use_json:
         emit_json(res)
     else:
-        console.print(f"Token refreshed ({mask_token(str(new_token))}).")
+        console.print(f"Token refreshed ({mask_token(new_token)}).")
 
 
 @auth_app.command("status")
@@ -469,9 +538,9 @@ def config_set_base_url(
 ) -> None:
     """Override the Indexa API base URL in config."""
     cfg = load_config()
-    cfg.base_url = base_url.rstrip("/")
+    cfg.base_url = normalize_base_url(base_url)
     path = save_config(cfg)
-    console.print(f"Base URL set to [bold]{cfg.base_url}[/bold] in {path}.")
+    console.print(f"Base URL set to [bold]{escape(cfg.base_url)}[/bold] in {escape(str(path))}.")
 
 
 @account_app.command("list")
