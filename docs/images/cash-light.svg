@@ -1,0 +1,93 @@
+<svg class="rich-terminal" viewBox="0 0 1043 342.79999999999995" xmlns="http://www.w3.org/2000/svg">
+    <!-- Generated with Rich https://www.textualize.io -->
+    <style>
+
+
+    .indexa-cash-light-matrix {
+        font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+        font-size: 20px;
+        line-height: 24.4px;
+        font-variant-east-asian: full-width;
+    }
+
+    .indexa-cash-light-title {
+        font-size: 18px;
+        font-weight: bold;
+        font-family: system-ui, sans-serif;
+    }
+
+    .indexa-cash-light-r1 { fill: #116329;font-weight: bold }
+.indexa-cash-light-r2 { fill: #1f2328 }
+.indexa-cash-light-r3 { fill: #1f2328;font-weight: bold }
+.indexa-cash-light-r4 { fill: #1f2328;font-style: italic; }
+.indexa-cash-light-r5 { fill: #1b7c83 }
+.indexa-cash-light-r6 { fill: #75787c }
+.indexa-cash-light-r7 { fill: #cf222e }
+.indexa-cash-light-r8 { fill: #116329 }
+    </style>
+
+    <defs>
+    <clipPath id="indexa-cash-light-clip-terminal">
+      <rect x="0" y="0" width="1023.8" height="291.79999999999995" />
+    </clipPath>
+    <clipPath id="indexa-cash-light-line-0">
+    <rect x="0" y="1.5" width="1024.8" height="24.65"/>
+            </clipPath>
+<clipPath id="indexa-cash-light-line-1">
+    <rect x="0" y="25.9" width="1024.8" height="24.65"/>
+            </clipPath>
+<clipPath id="indexa-cash-light-line-2">
+    <rect x="0" y="50.3" width="1024.8" height="24.65"/>
+            </clipPath>
+<clipPath id="indexa-cash-light-line-3">
+    <rect x="0" y="74.7" width="1024.8" height="24.65"/>
+            </clipPath>
+<clipPath id="indexa-cash-light-line-4">
+    <rect x="0" y="99.1" width="1024.8" height="24.65"/>
+            </clipPath>
+<clipPath id="indexa-cash-light-line-5">
+    <rect x="0" y="123.5" width="1024.8" height="24.65"/>
+            </clipPath>
+<clipPath id="indexa-cash-light-line-6">
+    <rect x="0" y="147.9" width="1024.8" height="24.65"/>
+            </clipPath>
+<clipPath id="indexa-cash-light-line-7">
+    <rect x="0" y="172.3" width="1024.8" height="24.65"/>
+            </clipPath>
+<clipPath id="indexa-cash-light-line-8">
+    <rect x="0" y="196.7" width="1024.8" height="24.65"/>
+            </clipPath>
+<clipPath id="indexa-cash-light-line-9">
+    <rect x="0" y="221.1" width="1024.8" height="24.65"/>
+            </clipPath>
+<clipPath id="indexa-cash-light-line-10">
+    <rect x="0" y="245.5" width="1024.8" height="24.65"/>
+            </clipPath>
+    </defs>
+
+    <rect fill="#f6f8fa" stroke="rgba(255,255,255,0.35)" stroke-width="1" x="1" y="1" width="1041" height="340.8" rx="8"/><text class="indexa-cash-light-title" fill="#1f2328" text-anchor="middle" x="520" y="27">indexa&#160;account&#160;cash-transactions&#160;--limit&#160;6</text>
+            <g transform="translate(26,22)">
+            <circle cx="0" cy="0" r="7" fill="#ff5f57"/>
+            <circle cx="22" cy="0" r="7" fill="#febc2e"/>
+            <circle cx="44" cy="0" r="7" fill="#28c840"/>
+            </g>
+        
+    <g transform="translate(9, 41)" clip-path="url(#indexa-cash-light-clip-terminal)">
+    
+    <g class="indexa-cash-light-matrix">
+    <text class="indexa-cash-light-r1" x="0" y="20" textLength="12.2" clip-path="url(#indexa-cash-light-line-0)">$</text><text class="indexa-cash-light-r3" x="24.4" y="20" textLength="512.4" clip-path="url(#indexa-cash-light-line-0)">indexa&#160;account&#160;cash-transactions&#160;--limit&#160;6</text><text class="indexa-cash-light-r2" x="1024.8" y="20" textLength="12.2" clip-path="url(#indexa-cash-light-line-0)">
+</text><text class="indexa-cash-light-r4" x="0" y="44.4" textLength="1000.4" clip-path="url(#indexa-cash-light-line-1)">&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;Cash&#160;Transactions&#160;(6&#160;of&#160;8)&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="indexa-cash-light-r2" x="1024.8" y="44.4" textLength="12.2" clip-path="url(#indexa-cash-light-line-1)">
+</text><text class="indexa-cash-light-r2" x="1024.8" y="68.8" textLength="12.2" clip-path="url(#indexa-cash-light-line-2)">
+</text><text class="indexa-cash-light-r3" x="24.4" y="93.2" textLength="122" clip-path="url(#indexa-cash-light-line-3)">Date&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="indexa-cash-light-r3" x="183" y="93.2" textLength="109.8" clip-path="url(#indexa-cash-light-line-3)">Reference</text><text class="indexa-cash-light-r3" x="329.4" y="93.2" textLength="256.2" clip-path="url(#indexa-cash-light-line-3)">Operation&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="indexa-cash-light-r3" x="622.2" y="93.2" textLength="97.6" clip-path="url(#indexa-cash-light-line-3)">&#160;&#160;Amount</text><text class="indexa-cash-light-r3" x="756.4" y="93.2" textLength="73.2" clip-path="url(#indexa-cash-light-line-3)">&#160;&#160;Fees</text><text class="indexa-cash-light-r3" x="866.2" y="93.2" textLength="109.8" clip-path="url(#indexa-cash-light-line-3)">Status&#160;&#160;&#160;</text><text class="indexa-cash-light-r2" x="1024.8" y="93.2" textLength="12.2" clip-path="url(#indexa-cash-light-line-3)">
+</text><text class="indexa-cash-light-r2" x="0" y="117.6" textLength="1000.4" clip-path="url(#indexa-cash-light-line-4)">&#160;━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━&#160;</text><text class="indexa-cash-light-r2" x="1024.8" y="117.6" textLength="12.2" clip-path="url(#indexa-cash-light-line-4)">
+</text><text class="indexa-cash-light-r5" x="24.4" y="142" textLength="122" clip-path="url(#indexa-cash-light-line-5)">2026-12-02</text><text class="indexa-cash-light-r6" x="183" y="142" textLength="109.8" clip-path="url(#indexa-cash-light-line-5)">CT-208977</text><text class="indexa-cash-light-r2" x="329.4" y="142" textLength="256.2" clip-path="url(#indexa-cash-light-line-5)">Fund&#160;subscription&#160;&#160;&#160;&#160;</text><text class="indexa-cash-light-r7" x="622.2" y="142" textLength="97.6" clip-path="url(#indexa-cash-light-line-5)">-€497.34</text><text class="indexa-cash-light-r2" x="756.4" y="142" textLength="73.2" clip-path="url(#indexa-cash-light-line-5)">&#160;€0.00</text><text class="indexa-cash-light-r2" x="866.2" y="142" textLength="109.8" clip-path="url(#indexa-cash-light-line-5)">completed</text><text class="indexa-cash-light-r2" x="1024.8" y="142" textLength="12.2" clip-path="url(#indexa-cash-light-line-5)">
+</text><text class="indexa-cash-light-r5" x="24.4" y="166.4" textLength="122" clip-path="url(#indexa-cash-light-line-6)">2026-12-01</text><text class="indexa-cash-light-r6" x="183" y="166.4" textLength="109.8" clip-path="url(#indexa-cash-light-line-6)">CT-208841</text><text class="indexa-cash-light-r2" x="329.4" y="166.4" textLength="256.2" clip-path="url(#indexa-cash-light-line-6)">Periodic&#160;contribution</text><text class="indexa-cash-light-r8" x="622.2" y="166.4" textLength="97.6" clip-path="url(#indexa-cash-light-line-6)">+€500.00</text><text class="indexa-cash-light-r2" x="756.4" y="166.4" textLength="73.2" clip-path="url(#indexa-cash-light-line-6)">&#160;€0.00</text><text class="indexa-cash-light-r2" x="866.2" y="166.4" textLength="109.8" clip-path="url(#indexa-cash-light-line-6)">completed</text><text class="indexa-cash-light-r2" x="1024.8" y="166.4" textLength="12.2" clip-path="url(#indexa-cash-light-line-6)">
+</text><text class="indexa-cash-light-r5" x="24.4" y="190.8" textLength="122" clip-path="url(#indexa-cash-light-line-7)">2026-11-04</text><text class="indexa-cash-light-r6" x="183" y="190.8" textLength="109.8" clip-path="url(#indexa-cash-light-line-7)">CT-207255</text><text class="indexa-cash-light-r2" x="329.4" y="190.8" textLength="256.2" clip-path="url(#indexa-cash-light-line-7)">Fund&#160;subscription&#160;&#160;&#160;&#160;</text><text class="indexa-cash-light-r7" x="622.2" y="190.8" textLength="97.6" clip-path="url(#indexa-cash-light-line-7)">-€499.12</text><text class="indexa-cash-light-r2" x="756.4" y="190.8" textLength="73.2" clip-path="url(#indexa-cash-light-line-7)">&#160;€0.00</text><text class="indexa-cash-light-r2" x="866.2" y="190.8" textLength="109.8" clip-path="url(#indexa-cash-light-line-7)">completed</text><text class="indexa-cash-light-r2" x="1024.8" y="190.8" textLength="12.2" clip-path="url(#indexa-cash-light-line-7)">
+</text><text class="indexa-cash-light-r5" x="24.4" y="215.2" textLength="122" clip-path="url(#indexa-cash-light-line-8)">2026-11-03</text><text class="indexa-cash-light-r6" x="183" y="215.2" textLength="109.8" clip-path="url(#indexa-cash-light-line-8)">CT-207102</text><text class="indexa-cash-light-r2" x="329.4" y="215.2" textLength="256.2" clip-path="url(#indexa-cash-light-line-8)">Periodic&#160;contribution</text><text class="indexa-cash-light-r8" x="622.2" y="215.2" textLength="97.6" clip-path="url(#indexa-cash-light-line-8)">+€500.00</text><text class="indexa-cash-light-r2" x="756.4" y="215.2" textLength="73.2" clip-path="url(#indexa-cash-light-line-8)">&#160;€0.00</text><text class="indexa-cash-light-r2" x="866.2" y="215.2" textLength="109.8" clip-path="url(#indexa-cash-light-line-8)">completed</text><text class="indexa-cash-light-r2" x="1024.8" y="215.2" textLength="12.2" clip-path="url(#indexa-cash-light-line-8)">
+</text><text class="indexa-cash-light-r5" x="24.4" y="239.6" textLength="122" clip-path="url(#indexa-cash-light-line-9)">2026-10-31</text><text class="indexa-cash-light-r6" x="183" y="239.6" textLength="109.8" clip-path="url(#indexa-cash-light-line-9)">CT-206630</text><text class="indexa-cash-light-r2" x="329.4" y="239.6" textLength="256.2" clip-path="url(#indexa-cash-light-line-9)">Management&#160;fee&#160;&#160;&#160;&#160;&#160;&#160;&#160;</text><text class="indexa-cash-light-r7" x="622.2" y="239.6" textLength="97.6" clip-path="url(#indexa-cash-light-line-9)">&#160;-€41.87</text><text class="indexa-cash-light-r2" x="756.4" y="239.6" textLength="73.2" clip-path="url(#indexa-cash-light-line-9)">€41.87</text><text class="indexa-cash-light-r2" x="866.2" y="239.6" textLength="109.8" clip-path="url(#indexa-cash-light-line-9)">completed</text><text class="indexa-cash-light-r2" x="1024.8" y="239.6" textLength="12.2" clip-path="url(#indexa-cash-light-line-9)">
+</text><text class="indexa-cash-light-r5" x="24.4" y="264" textLength="122" clip-path="url(#indexa-cash-light-line-10)">2026-10-02</text><text class="indexa-cash-light-r6" x="183" y="264" textLength="109.8" clip-path="url(#indexa-cash-light-line-10)">CT-205560</text><text class="indexa-cash-light-r2" x="329.4" y="264" textLength="256.2" clip-path="url(#indexa-cash-light-line-10)">Fund&#160;subscription&#160;&#160;&#160;&#160;</text><text class="indexa-cash-light-r7" x="622.2" y="264" textLength="97.6" clip-path="url(#indexa-cash-light-line-10)">-€498.71</text><text class="indexa-cash-light-r2" x="756.4" y="264" textLength="73.2" clip-path="url(#indexa-cash-light-line-10)">&#160;€0.00</text><text class="indexa-cash-light-r2" x="866.2" y="264" textLength="109.8" clip-path="url(#indexa-cash-light-line-10)">completed</text><text class="indexa-cash-light-r2" x="1024.8" y="264" textLength="12.2" clip-path="url(#indexa-cash-light-line-10)">
+</text><text class="indexa-cash-light-r2" x="1024.8" y="288.4" textLength="12.2" clip-path="url(#indexa-cash-light-line-11)">
+</text>
+    </g>
+    </g>
+</svg>
