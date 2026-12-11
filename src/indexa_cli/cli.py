@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import sys
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -45,6 +46,29 @@ from indexa_cli.formatters import (
     render_plan_portfolio,
     render_portfolio,
 )
+
+
+class CashRequestType(StrEnum):
+    partial = "partial"
+    total = "total"
+
+
+class Periodicity(StrEnum):
+    unique = "unique"
+    monthly = "monthly"
+    quarterly = "quarterly"
+    annually = "annually"
+
+
+class BankDocumentType(StrEnum):
+    bank_account_ownership = "bank_account_ownership"
+    bank_account_signature = "bank_account_signature"
+
+
+class SizeTier(StrEnum):
+    small = "small"
+    medium = "medium"
+    large = "large"
 
 
 @dataclass
@@ -172,18 +196,16 @@ def _resolve_account_or_discover(client: IndexaClient, account_number: str | Non
     if resolved:
         return resolved
 
-    me = client.get_me()
-    accounts = me.get("accounts") or []
+    accounts = _account_numbers(_handle_api_call(client.get_me))
     if len(accounts) == 1:
-        return str(accounts[0]["account_number"])
+        return accounts[0]
     if not accounts:
         err_console.print("[red]No accounts found on this Indexa user.[/red]")
         raise typer.Exit(code=1)
 
-    listed = ", ".join(str(a["account_number"]) for a in accounts)
     err_console.print(
-        f"[red]Multiple accounts found ({listed}).[/red] Pass an account number "
-        "or set a default with [bold]indexa config set-account <ACCOUNT>[/bold]."
+        f"[red]Multiple accounts found ({escape(', '.join(accounts))}).[/red] Pass an account "
+        "number or set a default with [bold]indexa config set-account <ACCOUNT>[/bold]."
     )
     raise typer.Exit(code=1)
 
@@ -193,7 +215,14 @@ def _load_json_input(data_file: Path | None, inline_json: str | None = None) -> 
         err_console.print("[red]Pass either --data-file or --data, not both.[/red]")
         raise typer.Exit(code=2)
     if data_file:
-        raw = sys.stdin.read() if str(data_file) == "-" else data_file.read_text(encoding="utf-8")
+        try:
+            if str(data_file) == "-":
+                raw = sys.stdin.read()
+            else:
+                raw = data_file.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            _print_file_error(data_file, exc)
+            raise typer.Exit(code=2) from exc
     elif inline_json:
         raw = inline_json
     else:
@@ -202,7 +231,7 @@ def _load_json_input(data_file: Path | None, inline_json: str | None = None) -> 
     try:
         parsed = json.loads(raw)
     except json.JSONDecodeError as exc:
-        err_console.print(f"[red]Invalid JSON input:[/red] {exc}")
+        err_console.print(f"[red]Invalid JSON input:[/red] {escape(str(exc))}")
         raise typer.Exit(code=2) from exc
     if not isinstance(parsed, dict):
         err_console.print("[red]Expected a JSON object.[/red]")
@@ -210,15 +239,29 @@ def _load_json_input(data_file: Path | None, inline_json: str | None = None) -> 
     return parsed
 
 
+def _print_file_error(path: Path | str | None, exc: Exception) -> None:
+    reason = exc.strerror if isinstance(exc, OSError) and exc.strerror else str(exc)
+    err_console.print(f"[red]Cannot read {escape(str(path or 'file'))}:[/red] {escape(reason)}")
+
+
 def _handle_api_call(fn: Any, *args: Any, **kwargs: Any) -> Any:
+    # API text is printed escaped: a "[/...]" in a message would otherwise be read as
+    # Rich markup and crash while reporting the error.
     try:
         return fn(*args, **kwargs)
     except IndexaAPIError as exc:
-        err_console.print(f"[red]Indexa API error ({exc.status_code}):[/red] {exc.message}")
+        err_console.print(f"[red]Indexa API error ({exc.status_code}):[/red] {escape(exc.message)}")
         raise typer.Exit(code=1) from exc
     except httpx.HTTPError as exc:
-        err_console.print(f"[red]Network error:[/red] {exc}")
+        err_console.print(f"[red]Network error:[/red] {escape(str(exc))}")
         raise typer.Exit(code=1) from exc
+    except httpx.InvalidURL as exc:
+        err_console.print(f"[red]Invalid request URL:[/red] {escape(str(exc))}")
+        raise typer.Exit(code=2) from exc
+    except OSError as exc:
+        # Uploads open their file inside the call.
+        _print_file_error(exc.filename, exc)
+        raise typer.Exit(code=2) from exc
 
 
 @app.command("me")
@@ -305,7 +348,9 @@ def cmd_raw_api(
     params: dict[str, str] = {}
     for pair in query or []:
         if "=" not in pair:
-            err_console.print(f"[red]Invalid query parameter (expected key=value):[/red] {pair}")
+            err_console.print(
+                f"[red]Invalid query parameter (expected key=value):[/red] {escape(pair)}"
+            )
             raise typer.Exit(code=2)
         k, v = pair.split("=", 1)
         params[k] = v
@@ -488,7 +533,7 @@ def auth_logout() -> None:
     cfg = load_config()
     cfg.token = None
     path = save_config(cfg)
-    console.print(f"Removed saved token from [bold]{path}[/bold].")
+    console.print(f"Removed saved token from [bold]{escape(str(path))}[/bold].")
 
 
 @config_app.command("show")
@@ -529,7 +574,10 @@ def config_set_account(
     cfg = load_config()
     cfg.default_account = account_number
     path = save_config(cfg)
-    console.print(f"Default account set to [bold cyan]{account_number}[/bold cyan] in {path}.")
+    console.print(
+        f"Default account set to [bold cyan]{escape(account_number)}[/bold cyan] "
+        f"in {escape(str(path))}."
+    )
 
 
 @config_app.command("set-base-url")
@@ -555,12 +603,15 @@ def account_list(
     use_json = as_json or _state(ctx).as_json
     with _make_client(ctx) as client:
         me = _handle_api_call(client.get_me)
-        accounts = me.get("accounts") or []
+        accounts = [
+            acc
+            for acc in ((me.get("accounts") if isinstance(me, dict) else None) or [])
+            if isinstance(acc, dict)
+        ]
         balance_map: dict[str, dict[str, Any]] | None = None
         if balances:
             balance_map = {}
-            for acc in accounts:
-                num = str(acc["account_number"])
+            for num in _account_numbers(me):
                 balance_map[num] = _handle_api_call(client.get_portfolio, num)
     if use_json:
         if balance_map is not None:
@@ -646,7 +697,7 @@ def account_transactions(
         ),
     ] = None,
     limit: Annotated[
-        int | None, typer.Option("--limit", "-n", help="Limit number of rows displayed.")
+        int | None, typer.Option("--limit", "-n", min=1, help="Limit number of rows displayed.")
     ] = None,
     as_json: Annotated[bool, typer.Option("--json", "-j", help="Output raw JSON.")] = False,
 ) -> None:
@@ -661,7 +712,7 @@ def account_transactions(
             include_from_date=include_from_date,
         )
     if use_json:
-        emit_json(txns[:limit] if limit else txns)
+        emit_json(txns if limit is None else txns[:limit])
     else:
         render_instrument_transactions(txns, limit=limit)
 
@@ -671,7 +722,7 @@ def account_cash_transactions(
     ctx: typer.Context,
     account_number: Annotated[str | None, typer.Argument(help="Account number.")] = None,
     limit: Annotated[
-        int | None, typer.Option("--limit", "-n", help="Limit number of rows displayed.")
+        int | None, typer.Option("--limit", "-n", min=1, help="Limit number of rows displayed.")
     ] = None,
     as_json: Annotated[bool, typer.Option("--json", "-j", help="Output raw JSON.")] = False,
 ) -> None:
@@ -681,7 +732,7 @@ def account_cash_transactions(
         acc = _resolve_account_or_discover(client, account_number)
         txns = _handle_api_call(client.get_cash_transactions, acc)
     if use_json:
-        emit_json(txns[:limit] if limit else txns)
+        emit_json(txns if limit is None else txns[:limit])
     else:
         render_cash_transactions(txns, limit=limit)
 
@@ -838,25 +889,31 @@ def account_cash_requests(
 def account_request_cash(
     ctx: typer.Context,
     request_type: Annotated[
-        str, typer.Option("--type", help="Withdrawal type: 'partial' or 'total'.")
+        CashRequestType,
+        typer.Option("--type", case_sensitive=False, help="Withdrawal type."),
     ],
     iban: Annotated[str, typer.Option("--iban", help="Destination bank account IBAN.")],
     account_number: Annotated[str | None, typer.Argument(help="Account number.")] = None,
     amount: Annotated[
         float | None,
-        typer.Option("--amount", help="Withdrawal amount (required when --type partial)."),
+        typer.Option(
+            "--amount", min=0.01, help="Withdrawal amount in EUR (required with --type partial)."
+        ),
     ] = None,
 ) -> None:
     """Create a cash withdrawal request (POST /accounts/{account_number}/cash-requests)."""
-    if request_type == "partial" and amount is None:
+    if request_type is CashRequestType.partial and amount is None:
         err_console.print("[red]--amount is required when --type is 'partial'.[/red]")
+        raise typer.Exit(code=2)
+    if request_type is CashRequestType.total and amount is not None:
+        err_console.print("[red]--amount can't be used with --type total.[/red]")
         raise typer.Exit(code=2)
     with _make_client(ctx) as client:
         acc = _resolve_account_or_discover(client, account_number)
         resp = _handle_api_call(
             client.add_cash_request,
             acc,
-            request_type=request_type,
+            request_type=request_type.value,
             iban=iban,
             amount=amount,
         )
@@ -866,10 +923,11 @@ def account_request_cash(
 @account_app.command("add-contribution")
 def account_add_contribution(
     ctx: typer.Context,
-    amount: Annotated[int, typer.Option("--amount", help="Contribution amount in EUR.")],
+    amount: Annotated[int, typer.Option("--amount", min=1, help="Contribution amount in EUR.")],
     iban: Annotated[str, typer.Option("--iban", help="Source bank account IBAN.")],
     periodicity: Annotated[
-        str, typer.Option("--periodicity", help="unique, monthly, quarterly, or annually.")
+        Periodicity,
+        typer.Option("--periodicity", case_sensitive=False, help="How often to contribute."),
     ],
     start_date: Annotated[
         str, typer.Option("--start-date", help="Start date (YYYY\\MM\\DD per API spec).")
@@ -884,7 +942,7 @@ def account_add_contribution(
             acc,
             amount=amount,
             iban=iban,
-            periodicity=periodicity,
+            periodicity=periodicity.value,
             start_date=start_date,
         )
     emit_json(resp)
@@ -958,7 +1016,8 @@ def account_upload_bank_document(
         ),
     ],
     doc_type: Annotated[
-        str, typer.Option("--type", help="bank_account_ownership or bank_account_signature.")
+        BankDocumentType,
+        typer.Option("--type", case_sensitive=False, help="Kind of bank proof."),
     ],
     account_number: Annotated[str | None, typer.Argument(help="Account number.")] = None,
     name: Annotated[str | None, typer.Option("--name", help="Optional document name.")] = None,
@@ -971,7 +1030,7 @@ def account_upload_bank_document(
             acc,
             iban=iban,
             file_path=file,
-            doc_type=doc_type,
+            doc_type=doc_type.value,
             name=name,
         )
     emit_json(resp)
@@ -1072,7 +1131,8 @@ def stats_performance(
         int | None, typer.Option("--risk", min=1, max=10, help="Risk level (1-10).")
     ] = None,
     size: Annotated[
-        str | None, typer.Option("--size", help="Portfolio size tier: small, medium, or large.")
+        SizeTier | None,
+        typer.Option("--size", case_sensitive=False, help="Portfolio size tier."),
     ] = None,
     style: Annotated[
         str | None, typer.Option("--style", help="Investment style (capitalization, isr, ...).")
@@ -1092,7 +1152,7 @@ def stats_performance(
             to_date=to_date,
             product=product,
             risk=risk,
-            size=size,
+            size=size.value if size else None,
             style=style,
             locale=locale,
             country=country,

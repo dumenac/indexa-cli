@@ -14,6 +14,18 @@ console = Console()
 err_console = Console(stderr=True)
 
 
+def _txt(value: Any, default: str = "-") -> Text:
+    """Show an API value as literal text.
+
+    None and empty values become the default (instead of "None"), and square brackets
+    stay as typed instead of being read as Rich markup.
+    """
+    if value is None:
+        return Text(default)
+    text = str(value).strip()
+    return Text(text or default)
+
+
 def emit_json(payload: Any) -> None:
     sys.stdout.write(json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
 
@@ -56,23 +68,20 @@ def render_kv_panel(title: str, rows: list[tuple[str, str | Text]]) -> None:
     grid.add_column(style="bold dim", no_wrap=True)
     grid.add_column()
     for label, value in rows:
-        grid.add_row(label, value if isinstance(value, Text) else str(value))
+        grid.add_row(label, value if isinstance(value, Text) else _txt(value))
     console.print(Panel(grid, title=title, border_style="blue", expand=False))
 
 
 def render_me(user: dict[str, Any]) -> None:
-    full_name = " ".join(p for p in [user.get("name"), user.get("surname")] if p) or "-"
+    full_name = " ".join(str(p) for p in [user.get("name"), user.get("surname")] if p) or "-"
+    document = f"{str(user.get('document_type') or '').upper()} {user.get('document') or ''}"
     render_kv_panel(
         "Indexa User",
         [
             ("Name", full_name),
             ("Email", user.get("email") or user.get("username") or "-"),
             ("Phone", user.get("phone") or "-"),
-            (
-                "Document",
-                f"{user.get('document_type', '').upper()} {user.get('document', '')}".strip()
-                or "-",
-            ),
+            ("Document", _txt(document)),
             ("Activated", "Yes" if user.get("is_activated") else "No"),
         ],
     )
@@ -90,9 +99,9 @@ def render_me(user: dict[str, Any]) -> None:
         for rel in relations:
             person = rel.get("person") or {}
             table.add_row(
-                str(rel.get("account_number", "-")),
-                str(rel.get("relation", "-")),
-                str(person.get("name", "-")),
+                _txt(rel.get("account_number")),
+                _txt(rel.get("relation")),
+                _txt(person.get("name")),
             )
         console.print(table)
 
@@ -111,11 +120,11 @@ def render_accounts_table(
         table.add_column("Invested", justify="right")
 
     for acc in accounts:
-        acc_num = str(acc.get("account_number", "-"))
+        acc_num = str(acc.get("account_number") or "")
         row: list[Any] = [
-            acc_num,
-            str(acc.get("type", "-")),
-            str(acc.get("status", "-")),
+            _txt(acc_num),
+            _txt(acc.get("type")),
+            _txt(acc.get("status")),
         ]
         if balances is not None:
             pf = (balances.get(acc_num) or {}).get("portfolio") or {}
@@ -133,18 +142,19 @@ def render_accounts_table(
 def render_account_info(account: dict[str, Any]) -> None:
     profile = account.get("profile") or {}
     rows: list[tuple[str, str | Text]] = [
-        ("Account", str(account.get("account_number", "-"))),
-        ("Type", str(account.get("account_type") or account.get("type") or "-")),
-        ("Funding", str(account.get("funding", "-"))),
+        ("Account", _txt(account.get("account_number"))),
+        ("Type", _txt(account.get("account_type") or account.get("type"))),
+        ("Funding", _txt(account.get("funding"))),
     ]
     if "selected_risk" in profile or "risk" in profile:
-        rows.append(("Risk Level", str(profile.get("selected_risk") or profile.get("risk"))))
+        risk = profile.get("selected_risk")
+        rows.append(("Risk Level", _txt(risk if risk is not None else profile.get("risk"))))
     if "provider" in account:
-        rows.append(("Provider", str(account["provider"])))
+        rows.append(("Provider", _txt(account["provider"])))
     if "status" in account:
-        rows.append(("Status", str(account["status"])))
+        rows.append(("Status", _txt(account["status"])))
     if "created_at" in account:
-        rows.append(("Created", str(account["created_at"])))
+        rows.append(("Created", _txt(account["created_at"])))
     render_kv_panel("Account Details", rows)
 
 
@@ -169,8 +179,8 @@ def render_portfolio(payload: dict[str, Any]) -> None:
         unrealized_pct = unrealized_pl / instruments_cost
 
     rows: list[tuple[str, str | Text]] = [
-        ("Account", str(pf.get("account_number", "-"))),
-        ("As Of", str(pf.get("date", "-"))),
+        ("Account", _txt(pf.get("account_number"))),
+        ("As Of", _txt(pf.get("date"))),
         ("Total Value", Text(fmt_eur(total), style="bold")),
         ("Invested", fmt_eur(instruments_amt)),
         ("Cash", fmt_eur(cash)),
@@ -205,12 +215,12 @@ def render_portfolio(payload: dict[str, Any]) -> None:
         amount = pos.get("amount") or 0
         weight = (amount / denom) if denom else None
         isin = inst.get("isin_code") or inst.get("identifier") or "-"
-        asset_class = (inst.get("asset_class") or "-").replace("_", " ")
+        asset_class = str(inst.get("asset_class") or "-").replace("_", " ")
         titles = pos.get("titles")
         table.add_row(
-            str(inst.get("name", "-")),
-            str(isin),
-            asset_class,
+            _txt(inst.get("name")),
+            _txt(isin),
+            _txt(asset_class),
             f"{titles:,.4f}" if titles is not None else "-",
             fmt_eur(pos.get("price")),
             fmt_eur(amount),
@@ -221,13 +231,13 @@ def render_portfolio(payload: dict[str, Any]) -> None:
 
 def render_performance(payload: dict[str, Any], *, show_history: bool = False) -> None:
     ret = payload.get("return") or {}
+    xirr = ret.get("XIRR")
+    if xirr is None:
+        xirr = ret.get("money_return_annual")
     rows: list[tuple[str, str | Text]] = [
         ("Time-Weighted Return", fmt_signed_pct(ret.get("time_return"))),
         ("Annualized Return (TWR)", fmt_signed_pct(ret.get("time_return_annual"))),
-        (
-            "Money-Weighted (XIRR)",
-            fmt_signed_pct(ret.get("XIRR") or ret.get("money_return_annual")),
-        ),
+        ("Money-Weighted (XIRR)", fmt_signed_pct(xirr)),
         ("Last Week", fmt_signed_pct(ret.get("time_return_last_week"))),
         ("Last Month", fmt_signed_pct(ret.get("time_return_last_month"))),
         ("Last Year", fmt_signed_pct(ret.get("time_return_last_year"))),
@@ -254,7 +264,7 @@ def render_performance(payload: dict[str, Any], *, show_history: bool = False) -
         for key in sorted(history.keys()):
             entry = history[key]
             table.add_row(
-                str(entry.get("date", key)),
+                _txt(entry.get("date") or key),
                 f"{entry['return']:.2f}" if entry.get("return") is not None else "-",
                 f"{entry['benchmark']:.2f}" if entry.get("benchmark") is not None else "-",
                 fmt_signed_pct(entry.get("percentage_return")),
@@ -266,7 +276,7 @@ def render_instrument_transactions(txns: list[dict[str, Any]], *, limit: int | N
     if not txns:
         console.print("[dim]No instrument transactions found.[/dim]")
         return
-    rows = txns[:limit] if limit else txns
+    rows = txns if limit is None else txns[:limit]
     table = Table(
         title=f"Instrument Transactions ({len(rows)} of {len(txns)})", box=box.SIMPLE_HEAVY
     )
@@ -282,13 +292,13 @@ def render_instrument_transactions(txns: list[dict[str, Any]], *, limit: int | N
         inst = tx.get("instrument") or {}
         titles = tx.get("titles")
         table.add_row(
-            str(tx.get("date", "-")),
-            str(tx.get("operation_type", "-")).strip(),
-            str(inst.get("name", "-")),
+            _txt(tx.get("date")),
+            _txt(tx.get("operation_type")),
+            _txt(inst.get("name")),
             f"{titles:,.4f}" if titles is not None else "-",
             fmt_eur(tx.get("price")),
             fmt_eur(tx.get("amount")),
-            str(tx.get("status", "-")),
+            _txt(tx.get("status")),
         )
     console.print(table)
 
@@ -297,7 +307,7 @@ def render_cash_transactions(txns: list[dict[str, Any]], *, limit: int | None = 
     if not txns:
         console.print("[dim]No cash transactions found.[/dim]")
         return
-    rows = txns[:limit] if limit else txns
+    rows = txns if limit is None else txns[:limit]
     table = Table(title=f"Cash Transactions ({len(rows)} of {len(txns)})", box=box.SIMPLE_HEAVY)
     table.add_column("Date", style="cyan", no_wrap=True)
     table.add_column("Reference", style="dim")
@@ -308,12 +318,12 @@ def render_cash_transactions(txns: list[dict[str, Any]], *, limit: int | None = 
 
     for tx in rows:
         table.add_row(
-            str(tx.get("date", "-")),
-            str(tx.get("reference", "-")),
-            str(tx.get("operation_type", "-")).strip(),
+            _txt(tx.get("date")),
+            _txt(tx.get("reference")),
+            _txt(tx.get("operation_type")),
             fmt_signed_eur(tx.get("amount")),
             fmt_eur(tx.get("fees")),
-            str(tx.get("status", "-")),
+            _txt(tx.get("status")),
         )
     console.print(table)
 
@@ -336,10 +346,10 @@ def render_pending_transactions(payload: dict[str, Any]) -> None:
         for order in orders:
             inst = order.get("instrument") or {}
             table.add_row(
-                str(order.get("date", "-")),
-                str(inst.get("name", "-")),
+                _txt(order.get("date")),
+                _txt(inst.get("name")),
                 fmt_eur(order.get("amount")),
-                str(order.get("status", "-")),
+                _txt(order.get("status")),
             )
         console.print(table)
 
@@ -355,12 +365,12 @@ def render_pending_transactions(payload: dict[str, Any]) -> None:
             inst_from = tr.get("instrument_from") or {}
             inst_to = tr.get("instrument_to") or {}
             table.add_row(
-                str(tr.get("date", "-")),
-                str(tr.get("direction", "-")),
-                str(inst_from.get("name", "-")),
-                str(inst_to.get("name", "-")),
+                _txt(tr.get("date")),
+                _txt(tr.get("direction")),
+                _txt(inst_from.get("name")),
+                _txt(inst_to.get("name")),
                 fmt_eur(tr.get("amount")),
-                str(tr.get("status", "-")),
+                _txt(tr.get("status")),
             )
         console.print(table)
 
@@ -372,10 +382,10 @@ def render_pending_transactions(payload: dict[str, Any]) -> None:
         table.add_column("Status")
         for cr in cash_requests:
             table.add_row(
-                str(cr.get("date", "-")),
-                str(cr.get("type", "-")),
+                _txt(cr.get("date")),
+                _txt(cr.get("type")),
                 fmt_eur(cr.get("amount")),
-                str(cr.get("status", "-")),
+                _txt(cr.get("status")),
             )
         console.print(table)
 
@@ -410,9 +420,9 @@ def render_fiscal_results(payload: dict[str, Any], *, realized_filter: bool | No
         total_val += val
         total_pl += pl
         table.add_row(
-            str(it.get("date", "-")),
-            str(inst.get("name", "-")),
-            str(inst.get("identifier") or inst.get("isin_code") or "-"),
+            _txt(it.get("date")),
+            _txt(inst.get("name")),
+            _txt(inst.get("identifier") or inst.get("isin_code")),
             fmt_eur(cost),
             fmt_eur(val),
             fmt_signed_eur(pl),
@@ -445,13 +455,13 @@ def render_invoices(invoices: list[dict[str, Any]]) -> None:
 
     for inv in invoices:
         doc = inv.get("document") or {}
-        period = f"{inv.get('date_from', '?')} -> {inv.get('date_to', '?')}"
+        period = f"{inv.get('date_from') or '?'} -> {inv.get('date_to') or '?'}"
         table.add_row(
-            period,
+            _txt(period),
             fmt_eur(inv.get("fees")),
             fmt_eur(inv.get("vat")),
             fmt_pct(inv.get("average_fee"), is_decimal=False),
-            str(doc.get("show_name") or doc.get("showName") or doc.get("name") or "-"),
+            _txt(doc.get("show_name") or doc.get("showName") or doc.get("name")),
         )
     console.print(table)
 
@@ -474,10 +484,10 @@ def render_documents(payload: dict[str, Any]) -> None:
         table.add_column("Signed")
         for doc in docs:
             table.add_row(
-                str(doc.get("id", "-")),
-                str(doc.get("created_at", "-")),
-                str(doc.get("type", "-")),
-                str(doc.get("show_name") or doc.get("showName") or doc.get("name") or "-"),
+                _txt(doc.get("id")),
+                _txt(doc.get("created_at")),
+                _txt(doc.get("type")),
+                _txt(doc.get("show_name") or doc.get("showName") or doc.get("name")),
                 "Yes" if doc.get("signed") else "No",
             )
         console.print(table)
@@ -514,7 +524,7 @@ def render_plan_portfolio(payload: dict[str, Any]) -> None:
     render_kv_panel(
         "Model Portfolio Overview",
         [
-            ("Size Tier", str(payload.get("size", "-"))),
+            ("Size Tier", _txt(payload.get("size"))),
             ("Expected Annual Return", fmt_pct(payload.get("expected_return"))),
             ("Total Annual Fee", fmt_pct(fee.get("tot"), is_decimal=False)),
             ("Management Fee", fmt_pct(fee.get("discretionary_management"), is_decimal=False)),
@@ -533,9 +543,9 @@ def render_plan_portfolio(payload: dict[str, Any]) -> None:
         for entry in sorted(instruments, key=lambda x: x.get("weight") or 0, reverse=True):
             inst = entry.get("instrument") or {}
             table.add_row(
-                str(inst.get("name", "-")),
-                str(inst.get("isin_code") or inst.get("identifier") or "-"),
-                (inst.get("asset_class") or "-").replace("_", " "),
+                _txt(inst.get("name")),
+                _txt(inst.get("isin_code") or inst.get("identifier")),
+                _txt(str(inst.get("asset_class") or "-").replace("_", " ")),
                 fmt_pct(entry.get("weight")),
             )
         console.print(table)
